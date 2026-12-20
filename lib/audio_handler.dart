@@ -301,8 +301,10 @@ class RadioHandler extends BaseAudioHandler {
     try {
       // media_kit 기본 network-timeout=5초. SBS는 세그먼트가 ~10초 간격이라
       // 중계 데이터 공백이 5초를 넘으면 mpv가 스트림 끝으로 판단하고 멈춘다.
-      await (player.platform as NativePlayer)
-          .setProperty('network-timeout', '30');
+      final native = player.platform as NativePlayer;
+      await native.setProperty('network-timeout', '30');
+      // 오디오 장치 앞 버퍼 (기본 0.2초). Windows에서 소리가 한 번씩 끊기는 것을 줄이려고 늘린다.
+      await native.setProperty('audio-buffer', '1.0');
       final url = await resolveStreamUrl(c);
       if (stale()) return; // 그사이 일시정지/정지/다른 채널
       final local = await relay.start(url);
