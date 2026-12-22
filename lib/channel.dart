@@ -26,7 +26,19 @@ class Channel {
         sms: j['sms'] as String?,
         smsFee: j['smsFee'] as String?,
       );
+
+  /// 방송국 키 ('kbs-2fm' → 'kbs').
+  String get station => id.split('-').first;
+
+  /// 방송국 공식 로고. 못 찾은 곳(SBS, TBS, BBS)은 null (앱은 색 타일).
+  String? get logo => _logos[station];
 }
+
+const _logos = {
+  'kbs': 'https://res.static.kbs.co.kr/favorite.png',
+  'mbc': 'https://www.google.com/s2/favicons?domain=imbc.com&sz=256',
+  'cbs': 'https://www.cbs.co.kr/data/cbs/upload/save/company/cbs16901960123237.png',
+};
 
 Future<List<Channel>> loadChannels() async {
   final raw = await rootBundle.loadString('assets/channels.json');

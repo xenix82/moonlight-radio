@@ -222,21 +222,14 @@ const _stationColors = {
   'bbs': [Color(0xFFA16207), Color(0xFFFDE047)],
 };
 
-String _station(Channel c) => c.id.split('-').first;
-
-/// 방송국 공식 로고. 못 찾은 곳(SBS, TBS, BBS)은 색 타일.
-const _logos = {
-  'kbs': 'https://res.static.kbs.co.kr/favorite.png',
-  'mbc': 'https://www.google.com/s2/favicons?domain=imbc.com&sz=256',
-  'cbs': 'https://www.cbs.co.kr/data/cbs/upload/save/company/cbs16901960123237.png',
-};
+String _station(Channel c) => c.station;
 
 /// 알림/잠금 화면: 제목=현재 프로그램, 다음 줄=채널명, 그림=프로그램 이미지 또는 로고.
 /// (DJ와 다음 프로그램은 앱 화면에서만. 음성 안내도 이 제목과 채널명만 읽는다.)
 Future<MediaItem> describeChannel(Channel c) async {
   final l = await scheduleOf(c);
   final p = currentProgram(l, DateTime.now());
-  final art = p?.image ?? _logos[_station(c)];
+  final art = p?.image ?? c.logo;
   return MediaItem(
     id: c.id,
     title: p == null ? c.name : p.title.trim(),
@@ -258,7 +251,7 @@ class StationArt extends StatelessWidget {
   Widget build(BuildContext context) => NowProgram(
     channel: channel,
     builder: (context, p, _) {
-      final url = p?.image ?? _logos[_station(channel)];
+      final url = p?.image ?? channel.logo;
       return ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.08),
         child: SizedBox(
@@ -408,6 +401,9 @@ class _ChannelListPageState extends State<ChannelListPage> {
   /// 앞/뒤 넘기기용: 전체 채널을 화면 순서대로 handler에 넘긴다.
   void _syncChannels() {
     handler.channels = _all;
+    // 차 화면(Android Auto) 목록도 새 순서로
+    // ignore: deprecated_member_use
+    if (Platform.isAndroid) AudioServiceBackground.notifyChildrenChanged();
     handler.playbackState.add(handler.playbackState.value); // 넘기기 버튼 활성 상태 갱신
   }
 

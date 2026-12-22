@@ -160,12 +160,16 @@ class RadioHandler extends BaseAudioHandler {
   Future<void> ready = Future.value();
 
   /// Android Auto의 채널 목록.
-  // ponytail: 즐겨찾기/순서를 바꾸면 차 화면은 다시 연결할 때 반영. 바로 반영하려면 subscribeToChildren.
   @override
   Future<List<MediaItem>> getChildren(String parentMediaId, [Map<String, dynamic>? options]) async {
     if (parentMediaId != AudioService.browsableRootId) return const [];
     await ready;
-    return [for (final c in channels) MediaItem(id: c.id, title: c.name, playable: true)];
+    return [for (final c in channels) MediaItem(
+      id: c.id,
+      title: c.name,
+      playable: true,
+      artUri: c.logo == null ? null : Uri.parse(c.logo!),
+    )];
   }
 
   @override
@@ -266,13 +270,26 @@ class RadioHandler extends BaseAudioHandler {
   Future<void> refreshMediaItem() async {
     final c = current;
     if (c == null || describe == null) return;
-    try {
-      var m = await describe!(c);
+    // 삼성 크롬캐스트 출력(오디오 미러링)은 제목이 바뀔 때마다 스트림을 다시 시작하고,
+    // 짧은 간격(0.3초)으로 두 번 바뀌면 죽어서 소리가 폰으로 돌아온다. 그래서 채널명→프로그램명처럼
+    // 연달아 바꾸지 않고 한 번에 바꾼다. 편성표가 2초 넘게 늦을 때만 채널명을 먼저 보인다.
+    void show(MediaItem m) {
       final t = sleepAt.value; // 알림/잠금 화면에도 남은 시간
       if (t != null) m = m.copyWith(artist: [?m.artist, sleepLeft(t)].join(' · '));
       if (current == c) mediaItem.add(m);
+    }
+
+    try {
+      final full = describe!(c);
+      show(await full.timeout(const Duration(seconds: 2), onTimeout: () {
+        // 듣던 채널의 편성표를 다시 받는 중이면 지금 제목을 그대로 둔다
+        if (mediaItem.value?.id != c.id) show(MediaItem(id: c.id, title: c.name));
+        return full;
+      }));
     } catch (e) {
       log('mediaItem 갱신 실패: $e');
+      // 편성표를 못 받아도 이전 채널 제목이 남지 않게
+      if (current == c && mediaItem.value?.id != c.id) mediaItem.add(MediaItem(id: c.id, title: c.name));
     }
   }
 
@@ -295,7 +312,8 @@ class RadioHandler extends BaseAudioHandler {
     _openedAt = DateTime.now();
     current = c;
     error = null;
-    mediaItem.add(MediaItem(id: c.id, title: c.name));
+    // 제목은 refreshMediaItem이 한 번에 바꾼다 (위 설명). 처음 켤 때만 채널명을 바로 둔다.
+    if (mediaItem.value == null) mediaItem.add(MediaItem(id: c.id, title: c.name));
     _publish();
     refreshMediaItem();
     try {
